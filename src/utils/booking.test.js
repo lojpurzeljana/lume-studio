@@ -29,5 +29,34 @@ describe('Provera dostupnosti termina', () => {
       isSlotAvailable(reservations, 1, '2026-12-02', '11:00')
     ).toBe(true);
   });
+    it('otkazana rezervacija više ne zauzima termin', () => {
+    const cancelledReservations = [
+      {
+        employeeId: 1,
+        date: '2026-12-02',
+        time: '10:00',
+        status: 'cancelled'
+      }
+    ];
+
+    expect(
+      isSlotAvailable(
+        cancelledReservations,
+        1,
+        '2026-12-02',
+        '10:00'
+      )
+    ).toBe(true);
+  });
+  it('odbija rezervaciju van radnog vremena salona', () => {
+  expect(
+    isSlotAvailable(
+      [],
+      1,
+      '2026-12-02',
+      '19:00'
+    )
+  ).toBe(false);
+});
 });
 

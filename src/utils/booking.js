@@ -1,17 +1,25 @@
-export function isSlotAvailable(
-  reservations,
-  employeeId,
-  date,
-  time
-) {
-  const isAlreadyBooked = reservations.some((reservation) => {
-    const sameEmployee = reservation.employeeId === employeeId;
-    const sameDate = reservation.date === date;
-    const sameTime = reservation.time === time;
-    const isActive = reservation.status !== 'cancelled';
+const OPENING_TIME = '09:00';
+const CLOSING_TIME = '17:00';
 
-    return sameEmployee && sameDate && sameTime && isActive;
+function isWithinWorkingHours(time) {
+  return time >= OPENING_TIME && time < CLOSING_TIME;
+}
+
+function isAlreadyBooked(reservations, employeeId, date, time) {
+  return reservations.some((reservation) => {
+    return (
+      reservation.employeeId === employeeId &&
+      reservation.date === date &&
+      reservation.time === time &&
+      reservation.status !== 'cancelled'
+    );
   });
+}
 
-  return !isAlreadyBooked;
+export function isSlotAvailable(reservations, employeeId, date, time) {
+  if (!isWithinWorkingHours(time)) {
+    return false;
+  }
+
+  return !isAlreadyBooked(reservations, employeeId, date, time);
 }
