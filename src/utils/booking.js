@@ -23,3 +23,6 @@ export function isSlotAvailable(reservations, employeeId, date, time) {
 
   return !isAlreadyBooked(reservations, employeeId, date, time);
 }
+export function isDateAllowed(date, today) {
+  return date >= today;
+}

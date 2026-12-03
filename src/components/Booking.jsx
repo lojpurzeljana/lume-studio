@@ -1,19 +1,13 @@
+import { useState, useEffect } from 'react';
+import { isSlotAvailable, isDateAllowed } from '../utils/booking';
+import {
+  getEmployees,
+  getServices,
+  createReservation,
+  getReservations
+} from '../services/api';
 
-import { useState } from 'react';
-import { isSlotAvailable } from '../utils/booking';
 
-const services = [
-  { name: 'Deep Facial Cleansing', duration: 60, price: 3500 },
-  { name: 'Hydrating Facial', duration: 45, price: 3000 },
-  { name: 'Brow Styling', duration: 30, price: 1500 },
-  { name: 'Lash Lift', duration: 50, price: 2800 }
-];
-
-const employees = [
-  { id: 1, name: 'Sofia' },
-  { id: 2, name: 'Isabella' },
-  { id: 3, name: 'Emma' }
-];
 
 const timeSlots = [
   '09:00',
@@ -36,6 +30,8 @@ function getTodayDate() {
 }
 
 function Booking() {
+  const [services, setServices] = useState([]);
+  const [employees, setEmployees] = useState([]);
   const [service, setService] = useState('');
   const [employee, setEmployee] = useState('');
   const [date, setDate] = useState('');
@@ -44,43 +40,95 @@ function Booking() {
   const [customerEmail, setCustomerEmail] = useState('');
   const [reservations, setReservations] = useState([]);
   const [confirmation, setConfirmation] = useState('');
+    useEffect(() => {
+  async function loadBookingData() {
+    try {
+      const [servicesData, employeesData, reservationsData] =
+        await Promise.all([
+          getServices(),
+          getEmployees(),
+          getReservations()
+        ]);
+
+      setServices(servicesData);
+      setEmployees(employeesData);
+      setReservations(reservationsData);
+
+    } catch (error) {
+      console.error('Failed to load booking data:', error);
+      setConfirmation('Unable to load booking data. Please try again.');
+    }
+  }
+
+  loadBookingData();
+}, []);
 
   const availableSlots = timeSlots.filter((slot) =>
     isSlotAvailable(reservations, Number(employee), date, slot)
   );
 
-  function handleSubmit(event) {
-    event.preventDefault();
+  
+async function handleSubmit(event) {
+  event.preventDefault();
 
-    if (!service || !employee || !date || !time ||
-        !customerName.trim() || !customerEmail.trim()) {
-      setConfirmation('Please complete all fields.');
-      return;
+  if (
+    !service ||
+    !employee ||
+    !date ||
+    !time ||
+    !customerName.trim() ||
+    !customerEmail.trim()
+  ) {
+    setConfirmation('Please complete all fields.');
+    return;
+  }
+  if (!isDateAllowed(date, new Date().toISOString().split('T')[0])) {
+  setConfirmation('Please select today or a future date.');
+  return;
+}
+
+  if (!isSlotAvailable(reservations, Number(employee), date, time)) {
+    setConfirmation('This time is no longer available. Please choose another.');
+    return;
+  }
+
+  try {
+    const selectedService = services.find(
+      (item) => item.name === service
+    );
+
+    if (!selectedService) {
+      throw new Error('Please select a valid service.');
     }
 
-    if (!isSlotAvailable(reservations, Number(employee), date, time)) {
-      setConfirmation('This time is no longer available. Please choose another.');
-      return;
-    }
-
-    const newReservation = {
-      id: Date.now(),
-      service,
-      employeeId: Number(employee),
-      date,
-      time,
+    await createReservation({
       customerName,
       customerEmail,
-      status: 'confirmed'
-    };
+      serviceId: selectedService.id,
+      employeeId: Number(employee),
+      date,
+      time
+    });
 
-    setReservations((previous) => [...previous, newReservation]);
     setConfirmation(
       `Thank you, ${customerName}! Your appointment is confirmed for ${date} at ${time}.`
     );
 
+    setReservations((previous) => [
+      ...previous,
+      {
+        employeeId: Number(employee),
+        date,
+        time,
+        status: 'confirmed'
+      }
+    ]);
+
     setTime('');
+  } catch (error) {
+    setConfirmation(error.message);
   }
+}
 
   return (
     <section className="booking-section" id="booking">
@@ -91,6 +139,7 @@ function Booking() {
       </div>
 
       <form className="booking-form" onSubmit={handleSubmit}>
+
         <div className="booking-field">
           <label htmlFor="customerName">Your name</label>
           <input
@@ -187,9 +236,9 @@ function Booking() {
           </select>
         </div>
 
-        <button type="submit" className="booking-submit">
-          Confirm appointment <span>→</span>
-        </button>
+       <button type="submit" className="booking-submit">
+  Confirm appointment <span>→</span>
+</button>
 
         {confirmation && (
           <p className="booking-confirmation" role="status">
